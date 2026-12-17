@@ -9,6 +9,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\CourseController;
 use App\Http\Controllers\CertificateController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\Admin\AiChatbotController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\ModuleController as AdminModuleController;
 use App\Http\Controllers\Admin\StudentController as AdminStudentController;
@@ -146,6 +147,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     Route::post('/students/{student}/reinstate', [StudentController::class, 'reinstate'])->withTrashed()->name('admin.students.reinstate');
     Route::delete('/students/{student}/permanently', [StudentController::class, 'erase'])->withTrashed()->name('admin.students.erase');
     Route::get('/certificates', [CertificateLogController::class, 'index'])->name('admin.certificates.index');
+    Route::get('/ai-chatbot', [AiChatbotController::class, 'index'])->name('admin.ai-chatbot');
     Route::get('/staff', [StaffController::class, 'index'])->name('admin.staff.index');
     Route::post('/staff', [StaffController::class, 'store'])->name('admin.staff.store');
     Route::post('/staff/{staff}/toggle-lock', [StaffController::class, 'toggleLock'])->name('admin.staff.toggle-lock');
