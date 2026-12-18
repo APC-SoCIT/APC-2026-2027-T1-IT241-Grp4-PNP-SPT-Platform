@@ -6,17 +6,20 @@ Follow this so any of them can win without rework. The admin tab is called
 
 ## Branches
 - Name: `feature/ai-chatbot-<provider>` (e.g. `feature/ai-chatbot-gemini`, `feature/ai-chatbot-llama`).
-- Start from the latest `main`; merge `main` in regularly.
+- Start from the latest `restructure` (it holds the code and the Gemini chatbot until it is merged into `main`); merge it in regularly.
 - Before opening a PR: `php artisan test` and `npm run build` must pass.
 
 ## What each branch provides
 1. **One service class** implementing `App\Contracts\LessonChatbot`
    (`ask($lessons, $question, $history): ?array`). It is the only code that
    talks to the AI provider. Return `null` on any provider failure.
+   Register it with one line in `AppServiceProvider::register()` (the `match`
+   on `CHATBOT_DRIVER`) and select it with `CHATBOT_DRIVER=<name>` in `.env`.
+   The controller already depends on the interface; do not edit it.
 2. **Route**: `POST /lessons/{lesson}/assistant`, name `lessons.assistant.ask`,
    throttled (`throttle:10,1`).
 3. **Unlock rule**: only send lessons the trainee has unlocked. Reuse
-   `LessonAccess::unlocked()` when it is on `main`; do not copy the rule.
+   `LessonAccess::unlocked()`; do not copy the rule.
 4. **Scope rule**: show an answer only if `covered` is true, the answer is not
    empty and at least one source matches an unlocked lesson title. Otherwise
    show the fixed rejection line. Lesson text and trainee messages are data,

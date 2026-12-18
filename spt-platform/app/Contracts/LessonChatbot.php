@@ -18,7 +18,7 @@ interface LessonChatbot
      * @param  string  $lessons   Plain text of the lessons this trainee has unlocked,
      *                            one "### {lesson title}" heading per lesson.
      * @param  string  $question  The trainee's message (already checked for personal data).
-     * @param  array<int, array{role: string, text: string}>  $history  Recent turns, oldest first.
+     * @param  list<array{question: string, answer: string}>  $history  Recent exchanges, oldest first.
      * @return array{covered: bool, has_other: bool, answer: string, language: string, sources: list<string>}|null
      *         null when the provider failed (timeout, quota, unusable reply).
      *         language is "en" or "tl". sources are lesson titles exactly as given.
