@@ -575,3 +575,32 @@ Confirmed still true, no action needed to this document:
 | 403 page styling | Not built (Laravel default) |
 | Supervisor UI visual parity | Done |
 | "PNP's own localized infrastructure" (US4.4) | Architecture-level, not a code task — now sharper given 9.4's external QR API call |
+
+## Optional Ollama Lesson Assistant
+
+The lesson-page assistant can use the existing Gemini backend by default or the local Ollama backend when `CHATBOT_BACKEND=ollama` is set in `spt-platform/.env`. Ollama usage analytics and its synthetic security/limit tests are separate from the existing AI chatbot page and usage records. Configure only a local/test Ollama service; do not send real trainee, credential, case, or personal data to evaluation commands. Apply the Ollama usage migrations to the intended database before using its analytics page.
+
+### Security and capacity testing
+
+Run these checks only against a local, non-production database and a local Ollama instance that you own or are authorized to test. Corpus prompts are synthetic, but evaluation CSVs can contain their prompt text; keep the files under `spt-platform/storage/app/evaluations/` private and do not commit or share them without review.
+
+```bash
+cd spt-platform
+
+# Deterministic corpus checks; does not contact Ollama.
+php artisan ollama:assistant:evaluate
+
+# Optional live evaluation; sends corpus prompts to the configured Ollama endpoint.
+php artisan ollama:assistant:evaluate --live
+
+# Rate-limit check uses synthetic requests; other modes send synthetic prompts to Ollama.
+php artisan ollama:assistant:limit-test --mode=rate --n=11
+php artisan ollama:assistant:limit-test --mode=concurrency
+php artisan ollama:assistant:limit-test --mode=context
+php artisan ollama:assistant:limit-test --mode=daily --n=10
+
+# Focused chatbot regressions with fake model responses.
+php artisan test tests/Feature/OllamaLessonAssistantPenTestRegressionTest.php
+```
+
+The evaluation runner uses `tests/Evaluation/ollama_lesson_assistant_cases.json` and `tests/Evaluation/ollama_injection_corpus.json`; deterministic mode checks routing and guards, not live model accuracy. Capacity measurements are machine-specific, not production guarantees. Stop a live evaluation if Ollama stops responding. The read-only Ollama analytics page is at `/admin/ollama-ai-chatbot` and shows only platform usage.

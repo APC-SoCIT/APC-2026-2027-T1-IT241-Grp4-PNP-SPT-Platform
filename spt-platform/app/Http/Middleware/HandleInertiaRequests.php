@@ -34,6 +34,7 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
+            'chatbotBackend' => config('services.chatbot_backend', 'gemini'),
             'flash' => [
                 'status' => fn () => $request->session()->get('status'),
             ],

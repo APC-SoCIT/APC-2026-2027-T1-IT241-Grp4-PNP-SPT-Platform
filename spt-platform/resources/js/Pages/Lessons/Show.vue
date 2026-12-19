@@ -2,6 +2,7 @@
 <script setup>
 import BackLink from '@/Components/BackLink.vue';
 import LessonAssistant from '@/Components/LessonAssistant.vue';
+import OllamaLessonAssistant from '@/Components/OllamaLessonAssistant.vue';
 import LessonContentRenderer from '@/Components/LessonContentRenderer.vue';
 import ModuleNavigator from '@/Components/ModuleNavigator.vue';
 import TraineeLayout from '@/Layouts/TraineeLayout.vue';
@@ -21,6 +22,7 @@ const props = defineProps({
     nextModule: Number, // set when nextLesson is in another module
     previousLesson: Number,
     previousModule: Number, // set when previousLesson is in another module
+    assistantBackend: String,
 });
 </script>
 
@@ -88,6 +90,7 @@ const props = defineProps({
             </div>
         </div>
 
-        <LessonAssistant :key="lesson.id" :lesson-id="lesson.id" />
+        <LessonAssistant v-if="assistantBackend !== 'ollama'" :key="lesson.id" :lesson-id="lesson.id" />
+        <OllamaLessonAssistant v-else :key="lesson.id" :lesson-id="lesson.id" />
     </TraineeLayout>
 </template>

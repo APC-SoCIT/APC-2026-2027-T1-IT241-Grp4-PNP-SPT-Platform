@@ -40,6 +40,8 @@ return [
         'driver' => env('CHATBOT_DRIVER', 'gemini'),
     ],
 
+    'chatbot_backend' => env('CHATBOT_BACKEND') === 'ollama' ? 'ollama' : 'gemini',
+
     'gemini' => [
         'key' => env('GEMINI_API_KEY'),
         'model' => env('GEMINI_MODEL', 'gemini-3.5-flash-lite'),
@@ -50,6 +52,14 @@ return [
         'daily_limit' => env('GEMINI_DAILY_LIMIT'),    // requests per day
         'price_input' => env('GEMINI_PRICE_INPUT'),    // USD per 1M input tokens
         'price_output' => env('GEMINI_PRICE_OUTPUT'),  // USD per 1M output tokens
+    ],
+
+    'ollama' => [
+        'url' => env('OLLAMA_URL') ?: 'http://127.0.0.1:11434',
+        'model' => env('OLLAMA_MODEL') ?: 'llama3.2',
+        'classifier_model' => env('OLLAMA_CLASSIFIER_MODEL') ?: 'llama3.2',
+        'timeout' => (int) (env('OLLAMA_TIMEOUT') ?: 60),
+        'num_ctx' => max(512, (int) (env('OLLAMA_NUM_CTX') ?: 4096)),
     ],
 
 ];

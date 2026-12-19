@@ -101,6 +101,7 @@ class LessonViewController extends Controller
             'nextModule' => $next && $next->module_id !== $lesson->module_id ? $numberOf($next->module_id) : null,
             'previousLesson' => $previous?->id,
             'previousModule' => $previous && $previous->module_id !== $lesson->module_id ? $numberOf($previous->module_id) : null,
+            'assistantBackend' => config('services.chatbot_backend', 'gemini'),
         ]);
     }
 }

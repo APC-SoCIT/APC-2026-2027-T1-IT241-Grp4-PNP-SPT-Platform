@@ -25,7 +25,10 @@ use App\Http\Controllers\Admin\CourseController as AdminCourseController;
 use App\Http\Controllers\Admin\ExamQuestionController;
 use App\Http\Controllers\LessonViewController;
 use App\Http\Controllers\LessonAssistantController;
+use App\Http\Controllers\OllamaLessonAssistantController;
+use App\Http\Controllers\Admin\OllamaAiChatbotAnalyticsController;
 use App\Http\Controllers\LessonQuizController;
+use App\Http\Middleware\LimitOllamaLessonAssistantRequests;
 use App\Http\Controllers\Admin\StudentController;
 use App\Http\Controllers\Supervisor\DashboardController as SupervisorDashboardController;
 use App\Http\Controllers\Admin\TwoFactorResetController;
@@ -86,6 +89,11 @@ Route::middleware(['auth', 'role:trainee'])->group(function () {
     // Each question costs a Gemini call, so cap how fast one trainee can ask.
     Route::post('/lessons/{lesson}/assistant', LessonAssistantController::class)
         ->middleware('throttle:10,1')->name('lessons.assistant.ask');
+    Route::post('/lessons/{lesson}/ollama-assistant/warm', [OllamaLessonAssistantController::class, 'warm'])
+        ->name('ollama_lesson_assistant.warm');
+    Route::post('/lessons/{lesson}/ollama-assistant', [OllamaLessonAssistantController::class, 'ask'])
+        ->middleware(LimitOllamaLessonAssistantRequests::class)
+        ->name('ollama_lesson_assistant.ask');
 });
 
 // --- Supervisor routes ---
@@ -153,6 +161,8 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     Route::delete('/students/{student}/permanently', [StudentController::class, 'erase'])->withTrashed()->name('admin.students.erase');
     Route::get('/certificates', [CertificateLogController::class, 'index'])->name('admin.certificates.index');
     Route::get('/ai-chatbot', [AiChatbotController::class, 'index'])->name('admin.ai-chatbot');
+    Route::get('/ollama-ai-chatbot', [OllamaAiChatbotAnalyticsController::class, 'index'])
+        ->name('ollama_ai_chatbot.index');
     Route::get('/staff', [StaffController::class, 'index'])->name('admin.staff.index');
     Route::post('/staff', [StaffController::class, 'store'])->name('admin.staff.store');
     Route::post('/staff/{staff}/toggle-lock', [StaffController::class, 'toggleLock'])->name('admin.staff.toggle-lock');
