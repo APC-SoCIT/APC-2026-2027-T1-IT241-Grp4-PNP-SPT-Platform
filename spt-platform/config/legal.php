@@ -41,6 +41,8 @@ return [
         'database' => env('LEGAL_DATABASE_PROVIDER') ?: '[Database hosting provider and country]',
         'storage' => env('LEGAL_STORAGE_PROVIDER', 'Amazon Web Services S3 (Sydney, Australia region)'),
         'email' => env('LEGAL_EMAIL_PROVIDER') ?: '[Email delivery provider and country]',
+        // Receives lesson assistant questions (CHATBOT_DRIVER=groq).
+        'ai_assistant' => env('LEGAL_AI_PROVIDER', 'Groq, Inc. (GroqCloud, a company based in the United States)'),
     ],
 
     // Turn on when the AI lesson assistant is deployed, so the Privacy Notice

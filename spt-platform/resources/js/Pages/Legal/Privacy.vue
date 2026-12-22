@@ -139,6 +139,7 @@ const twoFactorText = computed(() => ({
                 <tr><td>Database</td><td><LegalValue :value="processors.database" /></td></tr>
                 <tr><td>File storage (certificate PDFs and lesson files)</td><td><LegalValue :value="processors.storage" /></td></tr>
                 <tr><td>Email delivery</td><td><LegalValue :value="processors.email" /></td></tr>
+                <tr v-if="aiAssistant"><td>AI lesson assistant (your questions and the lesson text)</td><td><LegalValue :value="processors.ai_assistant" /></td></tr>
                 <tr><td>Web fonts (receives your IP address when pages load)</td><td>Bunny Fonts (bunny.net)</td></tr>
             </tbody>
         </table>
@@ -230,11 +231,19 @@ const twoFactorText = computed(() => ({
         <template v-if="aiAssistant">
             <h2>AI lesson assistant</h2>
             <p>
-                The lesson assistant runs on an AI model hosted on the Platform's own servers. Your questions are not
-                sent to an outside AI company and are not saved to your account. Technical logs about how the assistant
-                handled a question can include parts of it, and are kept for
-                <mark class="legal-todo">[log retention period]</mark>. Do not type personal, sensitive or classified
-                information into the assistant.
+                The lesson assistant's answers come from an AI model run by an outside company,
+                <LegalValue :value="processors.ai_assistant" />. Each question you ask is sent to them, together with
+                your last few questions and answers in that lesson's chat and the text of the lessons you have
+                unlocked. Your name, email address and other account details are not sent, and a question that
+                contains an email address or an ID or phone number is stopped before it is sent. The provider may keep
+                what it receives for <mark class="legal-todo">[the provider's retention period, from its data processing terms]</mark>.
+            </p>
+            <p>
+                Your questions and the answers are not saved to your account. The last few are kept only with your
+                current sign-in session, so the assistant can follow up on them. The Platform records only counts, such
+                as how many questions were asked and whether they were answered, and technical logs never contain the
+                text of a question or an answer. Do not type personal, sensitive or classified information into the
+                assistant.
             </p>
         </template>
 

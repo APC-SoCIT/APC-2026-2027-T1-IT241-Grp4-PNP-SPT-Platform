@@ -83,7 +83,7 @@ Route::middleware(['auth', 'role:trainee'])->group(function () {
     Route::get('/lessons/{lesson}/quiz', [LessonQuizController::class, 'show'])->name('lessons.quiz.show');
     Route::post('/lessons/{lesson}/quiz', [LessonQuizController::class, 'submit'])->name('lessons.quiz.submit');
 
-    // Each question costs a Gemini call, so cap how fast one trainee can ask.
+    // Each question costs a call to the AI provider, so cap how fast one trainee can ask.
     Route::post('/lessons/{lesson}/assistant', LessonAssistantController::class)
         ->middleware('throttle:10,1')->name('lessons.assistant.ask');
 });

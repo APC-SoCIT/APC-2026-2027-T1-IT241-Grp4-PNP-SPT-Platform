@@ -25,6 +25,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(LessonChatbot::class, fn ($app) => match (config('services.chatbot.driver')) {
             'gemini' => $app->make(GeminiLessonAssistant::class),
             'grok' => $app->make(\App\Services\GrokLessonAssistant::class),
+            'groq' => new \App\Services\ChatCompletionsLessonAssistant('groq', 'Groq'),
+            'openrouter' => new \App\Services\ChatCompletionsLessonAssistant('openrouter', 'OpenRouter'),
             default => throw new \InvalidArgumentException(
                 'Unknown CHATBOT_DRIVER "'.config('services.chatbot.driver').'".'
             ),
