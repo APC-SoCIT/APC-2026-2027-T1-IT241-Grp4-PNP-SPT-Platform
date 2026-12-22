@@ -125,7 +125,10 @@ class FinalExamAttemptsTest extends TestCase
         $user = $this->readyTrainee();
         $this->takeExam($user, pass: true)->assertOk()->assertInertia(fn ($page) => $page->where('attempt.passed', true));
 
-        $this->actingAs($user)->get("/exams/{$this->course->id}")->assertForbidden();
+        // Opening it again (say, reloading the result page, which keeps the
+        // exam's address) shows the result; submitting again is refused.
+        $this->actingAs($user)->get("/exams/{$this->course->id}")
+            ->assertRedirect(route('exams.result', ExamAttempt::firstOrFail()));
         $this->actingAs($user)->post("/exams/{$this->course->id}", ['answers' => [1 => 'A']])->assertForbidden();
         $this->assertSame(1, ExamAttempt::count());
     }
@@ -146,8 +149,11 @@ class FinalExamAttemptsTest extends TestCase
         $this->assertSame(0, LessonProgress::where('user_id', $user->id)->count());
         $this->assertSame(0, ModuleCompletion::where('user_id', $user->id)->count());
 
-        // Exam closed until the course is redone.
-        $this->actingAs($user)->get("/exams/{$this->course->id}")->assertForbidden();
+        // Exam closed until the course is redone: opening it shows the reset
+        // result again, and submitting is refused.
+        $this->actingAs($user)->get("/exams/{$this->course->id}")
+            ->assertRedirect(route('exams.result', ExamAttempt::latest('id')->firstOrFail()));
+        $this->actingAs($user)->post("/exams/{$this->course->id}", ['answers' => [1 => 'A']])->assertForbidden();
 
         // Supervisors see the reset.
         $supervisor = $this->user('supervisor');

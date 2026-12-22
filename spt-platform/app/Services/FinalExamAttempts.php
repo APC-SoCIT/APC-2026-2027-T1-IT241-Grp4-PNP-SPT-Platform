@@ -52,8 +52,14 @@ class FinalExamAttempts
 
     public function hasPassed(User $user, Course $course): bool
     {
+        return $this->passedAttempt($user, $course) !== null;
+    }
+
+    /** The trainee's passing final exam for this course, unless archived. */
+    public function passedAttempt(User $user, Course $course): ?ExamAttempt
+    {
         return ExamAttempt::where('user_id', $user->id)->where('course_id', $course->id)
-            ->whereNull('archived_at')->where('passed', true)->exists();
+            ->whereNull('archived_at')->where('passed', true)->latest('id')->first();
     }
 
     public function failedAttempts(User $user, Course $course): int

@@ -25,19 +25,45 @@ class ExamController extends Controller
 
         abort_if($this->attempts->hasPassed($user, $course), 403, 'You have already passed this final exam.');
 
-        $totalLessons = $course->lessons()->count();
-        if ($totalLessons > 0) {
-            $passedLessons = $course->lessons()
-                ->whereHas('progress', fn ($q) => $q->where('user_id', $user->id)->where('quiz_passed', true))
-                ->count();
+        abort_unless($this->lessonsDone($user, $course), 403, 'Complete all lessons before taking the final exam.');
+    }
 
-            abort_unless($passedLessons === $totalLessons, 403, 'Complete all lessons before taking the final exam.');
+    private function lessonsDone($user, Course $course): bool
+    {
+        $passedLessons = $course->lessons()
+            ->whereHas('progress', fn ($q) => $q->where('user_id', $user->id)->where('quiz_passed', true))
+            ->count();
+
+        return $passedLessons === $course->lessons()->count();
+    }
+
+    /**
+     * The result to show instead of the exam: once it is passed, or after the
+     * attempt that reset the course while its lessons aren't passed again yet.
+     */
+    private function resultToShowInstead($user, Course $course): ?ExamAttempt
+    {
+        if ($passed = $this->attempts->passedAttempt($user, $course)) {
+            return $passed;
         }
+
+        $latest = ExamAttempt::where('user_id', $user->id)->where('course_id', $course->id)
+            ->whereNull('archived_at')->latest('id')->first();
+
+        return $latest?->reset_at && ! $this->lessonsDone($user, $course) ? $latest : null;
     }
 
     public function show(Request $request, Course $course)
     {
         $user = $request->user();
+
+        // After submitting, the result page keeps the exam's address, so
+        // reloading it opens the exam again: show that result instead of the
+        // "already passed" or "complete all lessons" error.
+        if ($result = $this->resultToShowInstead($user, $course)) {
+            return redirect()->route('exams.result', $result);
+        }
+
         $this->guardExamAccess($user, $course);
 
         // A random set from the bank, in shuffled order, kept until submitted.

@@ -4,8 +4,9 @@ namespace App\Services;
 
 use App\Models\Enrollment;
 use App\Models\ExamAttempt;
+use App\Models\Lesson;
+use App\Models\LessonProgress;
 use App\Models\Module;
-use App\Models\ModuleCompletion;
 use App\Notifications\TrainingReminder;
 use Illuminate\Support\Collection;
 
@@ -55,11 +56,20 @@ class TrainingReminders
             ->get(['id', 'course_id', 'title'])
             ->groupBy('course_id');
 
-        $done = ModuleCompletion::whereIn('user_id', $userIds)
-            ->whereIn('module_id', $modules->flatten()->pluck('id'))
-            ->get(['user_id', 'module_id'])
+        // A module is done once every lesson quiz in it is passed: the rule that
+        // unlocks the next module and the final exam. (Passing a quiz doesn't
+        // write module_completions, so that table can't be used here.)
+        $lessonIds = Lesson::whereIn('module_id', $modules->flatten()->pluck('id'))
+            ->get(['id', 'module_id'])
+            ->groupBy('module_id')
+            ->map(fn ($lessons) => $lessons->pluck('id'));
+
+        $passed = LessonProgress::whereIn('user_id', $userIds)
+            ->whereIn('lesson_id', $lessonIds->flatten())
+            ->where('quiz_passed', true)
+            ->get(['user_id', 'lesson_id'])
             ->groupBy('user_id')
-            ->map(fn ($c) => $c->pluck('module_id')->flip());
+            ->map(fn ($p) => $p->pluck('lesson_id')->flip());
 
         // Latest current attempt per trainee and course, to spot course resets.
         $latest = ExamAttempt::whereIn('user_id', $userIds)->whereIn('course_id', $courseIds)
@@ -68,15 +78,17 @@ class TrainingReminders
             ->get(['user_id', 'course_id', 'passed', 'reset_at'])
             ->keyBy(fn ($a) => $a->user_id.'-'.$a->course_id);
 
-        $rows = $enrollments->map(function (Enrollment $e) use ($modules, $done, $latest) {
+        $rows = $enrollments->map(function (Enrollment $e) use ($modules, $lessonIds, $passed, $latest) {
             $attempt = $latest->get($e->user_id.'-'.$e->course_id);
             if ($attempt?->passed) {
                 return null; // passed already; status not updated for some reason
             }
 
             $courseModules = $modules->get($e->course_id, collect());
-            $doneIds = $done->get($e->user_id, collect());
-            $notDone = $courseModules->reject(fn ($m) => $doneIds->has($m->id))->values();
+            $passedIds = $passed->get($e->user_id, collect());
+            $notDone = $courseModules
+                ->reject(fn ($m) => $lessonIds->get($m->id, collect())->every(fn ($id) => $passedIds->has($id)))
+                ->values();
             $user = $e->user;
 
             return [
