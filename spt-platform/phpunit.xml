@@ -25,6 +25,8 @@
         <env name="DB_DATABASE" value=":memory:" force="true"/>
         <env name="APP_URL" value="http://localhost" force="true"/>
         <env name="FILESYSTEM_DISK" value="local" force="true"/>
+        <!-- Same chatbot driver whatever .env picks; each provider's tests select their own. -->
+        <env name="CHATBOT_DRIVER" value="gemini" force="true"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="QUEUE_CONNECTION" value="sync"/>

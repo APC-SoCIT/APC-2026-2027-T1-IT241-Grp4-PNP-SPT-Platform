@@ -24,6 +24,7 @@ class AppServiceProvider extends ServiceProvider
         // add one line to this match. See docs/ai-chatbot-contract.md.
         $this->app->bind(LessonChatbot::class, fn ($app) => match (config('services.chatbot.driver')) {
             'gemini' => $app->make(GeminiLessonAssistant::class),
+            'grok' => $app->make(\App\Services\GrokLessonAssistant::class),
             default => throw new \InvalidArgumentException(
                 'Unknown CHATBOT_DRIVER "'.config('services.chatbot.driver').'".'
             ),
