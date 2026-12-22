@@ -57,8 +57,8 @@ return [
         'key' => env('GROK_API_KEY'),
         'model' => env('GROK_MODEL', 'grok-4.20-0309-non-reasoning'),
         'base_url' => env('GROK_BASE_URL', 'https://api.grok.com/v1'),
-        // For the admin "AI chatbot" tab, which reads only the GEMINI_* values
-        // today. Copy them from the xAI console and pricing page.
+        // For the admin "AI chatbot" tab, which does not read these yet. Copy
+        // them from the xAI console and pricing page.
         'tier' => env('GROK_TIER', 'free'),          // free | paid
         'daily_limit' => env('GROK_DAILY_LIMIT'),    // requests per day
         'price_input' => env('GROK_PRICE_INPUT'),    // USD per 1M input tokens

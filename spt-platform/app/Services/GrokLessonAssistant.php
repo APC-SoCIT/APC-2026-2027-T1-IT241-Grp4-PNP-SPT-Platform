@@ -20,7 +20,7 @@ use Illuminate\Support\Str;
  */
 class GrokLessonAssistant implements LessonChatbot
 {
-    // Word for word the rules every chatbot branch uses (same as GeminiLessonAssistant).
+    // Word for word the rules every chatbot branch uses (AI chatbot branch guide, requirement 7).
     private const RULES = <<<'PROMPT'
 You are the lesson assistant of a police training platform.
 1. Every fact about the subject must come from the text under LESSONS. Do not add facts, figures, rules or procedures that are not there, even if you know them.
