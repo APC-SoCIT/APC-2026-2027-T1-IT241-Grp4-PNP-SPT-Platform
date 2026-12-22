@@ -7,10 +7,9 @@ use App\Services\AssistantUsageReport;
 use Inertia\Inertia;
 
 /**
- * Admin "AI chatbot" tab: how much the lesson chatbot (Groq, or whichever
- * provider CHATBOT_DRIVER picks) is being used.
+ * Admin "AI chatbot" tab: how much the Groq lesson chatbot is being used.
  * The figures come from the assistant_usages table (counts only, never what
- * trainees typed) and are this platform's own estimates, not the provider's bill.
+ * trainees typed) and are this platform's own estimates, not Groq's bill.
  */
 class AiChatbotController extends Controller
 {
@@ -36,7 +35,6 @@ class AiChatbotController extends Controller
                     'limitHits' => $usage['month']['limitHits'],
                 ],
                 'days' => $usage['days'],
-                'resetsAt' => $usage['resetsAt'],
             ],
         ]);
     }

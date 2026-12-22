@@ -3,7 +3,7 @@
 namespace App\Providers;
 
 use App\Contracts\LessonChatbot;
-use App\Services\GeminiLessonAssistant;
+use App\Services\GroqLessonAssistant;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -23,10 +23,7 @@ class AppServiceProvider extends ServiceProvider
         // provider, write a class that implements App\Contracts\LessonChatbot and
         // add one line to this match. See docs/ai-chatbot-contract.md.
         $this->app->bind(LessonChatbot::class, fn ($app) => match (config('services.chatbot.driver')) {
-            'gemini' => $app->make(GeminiLessonAssistant::class),
-            'grok' => $app->make(\App\Services\GrokLessonAssistant::class),
-            'groq' => new \App\Services\ChatCompletionsLessonAssistant('groq', 'Groq'),
-            'openrouter' => new \App\Services\ChatCompletionsLessonAssistant('openrouter', 'OpenRouter'),
+            'groq' => $app->make(GroqLessonAssistant::class),
             default => throw new \InvalidArgumentException(
                 'Unknown CHATBOT_DRIVER "'.config('services.chatbot.driver').'".'
             ),

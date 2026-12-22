@@ -8,7 +8,7 @@ use App\Models\Enrollment;
 use App\Models\Lesson;
 use App\Models\Module;
 use App\Models\User;
-use App\Services\GeminiLessonAssistant;
+use App\Services\GroqLessonAssistant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -16,9 +16,9 @@ class LessonChatbotBindingTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_gemini_is_the_default_provider(): void
+    public function test_groq_is_the_default_provider(): void
     {
-        $this->assertInstanceOf(GeminiLessonAssistant::class, app(LessonChatbot::class));
+        $this->assertInstanceOf(GroqLessonAssistant::class, app(LessonChatbot::class));
     }
 
     public function test_an_unknown_driver_fails_loudly(): void

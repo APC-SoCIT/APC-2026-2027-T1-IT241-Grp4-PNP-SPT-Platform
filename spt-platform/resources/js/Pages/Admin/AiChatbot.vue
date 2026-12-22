@@ -1,6 +1,5 @@
 <!-- resources/js/Pages/Admin/AiChatbot.vue: admin tab showing how much the
-     lesson chatbot is used (Groq on this branch; CHATBOT_DRIVER picks the provider):
-     today's requests, monthly figures, last 14
+     Groq lesson chatbot is used (today's requests, monthly figures, last 14
      days, notes). Counts come from this platform only, so they are estimates.
      Without a `chatbot` prop every section shows an empty state. -->
 <script setup>
@@ -17,10 +16,6 @@ const settings = computed(() => props.chatbot?.settings ?? {});
 const today = computed(() => props.chatbot?.today ?? {});
 const month = computed(() => props.chatbot?.month ?? {});
 const days = computed(() => props.chatbot?.days ?? []);
-// The provider CHATBOT_DRIVER picks, as AssistantUsageReport names it.
-const name = computed(() => settings.value.name ?? 'AI');
-const company = computed(() => settings.value.company ?? 'The provider');
-const env = (key) => `${settings.value.envPrefix ?? 'GROQ'}_${key}`;
 
 const has = (value) => value !== undefined && value !== null;
 const n = (value) => (has(value) ? Number(value).toLocaleString() : null);
@@ -29,7 +24,6 @@ const usd = (value) => (has(value) ? `$${value < 1 ? Number(value).toFixed(4) : 
 const connected = computed(() => has(props.chatbot));
 const isFree = computed(() => settings.value.tier === 'free');
 const limit = computed(() => settings.value.dailyLimit ?? null);
-const resetsAt = computed(() => props.chatbot?.resetsAt ?? null);
 const percent = computed(() => (limit.value && has(today.value.questions) ? Math.min(100, Math.round((today.value.questions / limit.value) * 100)) : null));
 const costValue = computed(() => {
     if (!connected.value) return null;
@@ -50,7 +44,7 @@ const busiest = computed(() => Math.max(1, ...days.value.map((d) => d.questions 
         <PageHeader title="AI chatbot"
             
             :description="connected
-                ? `Use of the ${name} lesson chatbot. These figures count only the questions sent through this platform, so treat them as estimates.`
+                ? 'Use of the Groq lesson chatbot. These figures count only the questions sent through this platform, so treat them as estimates.'
                 : 'Use of the lesson chatbot. This page isn\'t connected to the chatbot yet, so there is nothing to show.'" />
 
         <section aria-labelledby="today-heading">
@@ -69,8 +63,7 @@ const busiest = computed(() => Math.max(1, ...days.value.map((d) => d.questions 
                         {{ n(today.questions) ?? '—' }}<span v-if="limit" class="text-lg font-medium text-slate-500"> of {{ n(limit) }} requests</span>
                         <span v-else class="text-lg font-medium text-slate-500"> requests</span>
                     </p>
-                    <p v-if="resetsAt" class="text-sm text-slate-600">Daily limit resets at {{ resetsAt }} (Philippine time)</p>
-                    <p v-else-if="!limit" class="text-sm text-slate-600">Daily limit not set</p>
+                    <p v-if="!limit" class="text-sm text-slate-600">Daily limit not set</p>
                 </div>
                 <div class="mt-3 h-2.5 overflow-hidden rounded-full bg-slate-100"
                     role="progressbar" :aria-valuenow="percent ?? 0" aria-valuemin="0" aria-valuemax="100" aria-label="Share of today's request limit used">
@@ -78,7 +71,7 @@ const busiest = computed(() => Math.max(1, ...days.value.map((d) => d.questions 
                 </div>
                 <p v-if="!connected" class="mt-2 text-sm text-slate-600">Once the chatbot is connected, today's requests and the share of the daily limit used will appear here.</p>
                 <p v-else-if="percent === null" class="mt-2 text-sm text-slate-600">
-                    Add <code>{{ env('DAILY_LIMIT') }}</code><template v-if="settings.limitsAt"> (from {{ settings.limitsAt }})</template> to show how much of today's limit is left.
+                    Add <code>GROQ_DAILY_LIMIT</code> (from console.groq.com/docs/rate-limits) to show how much of today's limit is left.
                 </p>
                 <p v-else-if="percent >= 90" class="mt-2 text-sm font-medium text-red-700">Almost at the daily limit. Trainees will see "unavailable" once it runs out.</p>
             </div>
@@ -93,7 +86,7 @@ const busiest = computed(() => Math.max(1, ...days.value.map((d) => d.questions 
                     :hint="has(month.promptTokens) ? `${n(month.promptTokens)} in, ${n(month.outputTokens ?? 0)} out` : undefined" />
                 <StatCard label="Estimated cost" :value="costValue" :icon="Coins" tone="green" :hint="costHint" />
                 <StatCard label="Problems" :value="n(month.problems)" :icon="TriangleAlert" :tone="month.limitHits ? 'red' : 'amber'"
-                    :hint="has(month.limitHits) ? `${n(month.limitHits)} times ${company}'s limit was hit` : undefined" />
+                    :hint="has(month.limitHits) ? `${n(month.limitHits)} times Groq's limit was hit` : undefined" />
             </div>
         </section>
 
@@ -135,10 +128,10 @@ const busiest = computed(() => Math.max(1, ...days.value.map((d) => d.questions 
             <h2 id="notes-heading" class="section-title mb-2">{{ connected ? 'About these figures' : 'About this page' }}</h2>
             <ul v-if="connected" class="list-disc space-y-1 pl-5">
                 <li>Only counts, never what trainees typed, are stored.</li>
-                <li v-if="settings.provider !== 'gemini'">Only questions answered by the model shown above are counted. Questions sent earlier to other models or providers are left out.</li>
-                <li>Cost is tokens times the prices set in the server settings. {{ company }}'s billing page has the actual charge.</li>
+                <li>Only questions answered by the model shown above are counted, because Groq's limits are per model. Questions sent earlier to other models are left out.</li>
+                <li>Cost is tokens times the prices set in the server settings. Groq's billing page has the actual charge.</li>
                 <li>The count also includes any questions asked with this same key outside the platform, which this page can't see. Use a key dedicated to this platform.</li>
-                <li>Change the tier, daily limit and prices in the server settings (<code>{{ env('TIER') }}</code>, <code>{{ env('DAILY_LIMIT') }}</code>, <code>{{ env('PRICE_INPUT') }}</code>, <code>{{ env('PRICE_OUTPUT') }}</code>), then redeploy.</li>
+                <li>Change the tier, daily limit and prices in the server settings (<code>GROQ_TIER</code>, <code>GROQ_DAILY_LIMIT</code>, <code>GROQ_PRICE_INPUT</code>, <code>GROQ_PRICE_OUTPUT</code>), then redeploy.</li>
             </ul>
             <ul v-else class="list-disc space-y-1 pl-5">
                 <li>This tab is a placeholder for the lesson chatbot's usage and settings.</li>

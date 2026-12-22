@@ -4,28 +4,16 @@ namespace App\Services;
 
 use App\Models\AssistantUsage;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Str;
 
 /**
- * What the admin screens show, for the provider CHATBOT_DRIVER picks (Groq on
- * this branch); its settings come from config('services.<driver>'). Days are
- * Philippine days, except for Gemini: Google counts daily quota per Pacific
- * day. Everything here is this app's own count: the provider's billing page is
- * the real figure.
+ * What the admin screens show about the Groq lesson chatbot, from the
+ * assistant_usages table and config('services.groq'). Days are Philippine
+ * days. Everything here is this app's own count: Groq's billing page is the
+ * real figure.
  */
 class AssistantUsageReport
 {
-    private const QUOTA_ZONE = 'America/Los_Angeles';
-
-    private const LOCAL_ZONE = 'Asia/Manila';
-
-    /** How the admin page names each provider, and where its rate limits are listed. */
-    private const PROVIDERS = [
-        'groq' => ['name' => 'Groq', 'company' => 'Groq', 'limitsAt' => 'console.groq.com/docs/rate-limits'],
-        'gemini' => ['name' => 'Gemini', 'company' => 'Google', 'limitsAt' => 'aistudio.google.com/rate-limit'],
-        'grok' => ['name' => 'Grok', 'company' => 'xAI', 'limitsAt' => 'console.x.ai'],
-        'openrouter' => ['name' => 'OpenRouter', 'company' => 'OpenRouter', 'limitsAt' => null],
-    ];
+    private const ZONE = 'Asia/Manila';
 
     private ?CarbonImmutable $now = null;
 
@@ -33,44 +21,27 @@ class AssistantUsageReport
     public static function at(CarbonImmutable $now): self
     {
         $report = new self();
-        $report->now = $now->setTimezone($report->zone());
+        $report->now = $now->setTimezone(self::ZONE);
 
         return $report;
     }
 
     private function now(): CarbonImmutable
     {
-        return $this->now ?? CarbonImmutable::now($this->zone());
-    }
-
-    private function provider(): string
-    {
-        return (string) config('services.chatbot.driver');
-    }
-
-    /** Google resets Gemini's daily quota at Pacific midnight; for the others, a day is a Philippine day. */
-    private function zone(): string
-    {
-        return $this->provider() === 'gemini' ? self::QUOTA_ZONE : self::LOCAL_ZONE;
+        return $this->now ?? CarbonImmutable::now(self::ZONE);
     }
 
     public function settings(): array
     {
-        $provider = $this->provider();
-        $setting = fn (string $key) => config("services.{$provider}.{$key}");
-        $tier = $setting('tier') === 'paid' ? 'paid' : 'free';
+        $tier = config('services.groq.tier') === 'paid' ? 'paid' : 'free';
         $number = fn ($value) => is_numeric($value) ? (float) $value : null;
-        $label = Str::headline($provider);
 
         return [
-            'provider' => $provider,
-            ...(self::PROVIDERS[$provider] ?? ['name' => $label, 'company' => $label, 'limitsAt' => null]),
-            'envPrefix' => Str::upper($provider),
             'tier' => $tier,
-            'model' => $setting('model'),
-            'dailyLimit' => ($limit = $number($setting('daily_limit'))) ? (int) $limit : null,
-            'priceInput' => $number($setting('price_input')),
-            'priceOutput' => $number($setting('price_output')),
+            'model' => config('services.groq.model'),
+            'dailyLimit' => ($limit = $number(config('services.groq.daily_limit'))) ? (int) $limit : null,
+            'priceInput' => $number(config('services.groq.price_input')),
+            'priceOutput' => $number(config('services.groq.price_output')),
         ];
     }
 
@@ -103,7 +74,7 @@ class AssistantUsageReport
             $days[$key] = ['date' => $key, 'label' => $day->format('M j'), 'questions' => 0, 'tokens' => 0, 'rejected' => 0, 'failed' => 0];
         }
         foreach ($rows as $row) {
-            $key = $row->created_at->setTimezone($this->zone())->format('Y-m-d');
+            $key = $row->created_at->setTimezone(self::ZONE)->format('Y-m-d');
             if (! isset($days[$key])) {
                 continue;
             }
@@ -123,10 +94,6 @@ class AssistantUsageReport
             // so the next owner can weigh staying free against paying.
             'monthCostIfPaid' => $this->cost($month, $settings),
             'monthCost' => $settings['tier'] === 'paid' ? $this->cost($month, $settings) : 0.0,
-            // Only Google publishes a fixed daily reset time.
-            'resetsAt' => $this->provider() === 'gemini'
-                ? $this->now()->endOfDay()->addSecond()->setTimezone(self::LOCAL_ZONE)->format('g:i A')
-                : null,
         ];
     }
 
@@ -135,12 +102,9 @@ class AssistantUsageReport
         $zone = config('app.timezone');
         $query = AssistantUsage::whereBetween('created_at', [$from->setTimezone($zone), $to->setTimezone($zone)]);
 
-        // The table also holds rows from other providers and models used before
-        // (Groq's limits are per model), so count only the model in use. Gemini
-        // keeps counting every row, as it always has.
-        return $this->provider() === 'gemini'
-            ? $query
-            : $query->where('model', (string) config("services.{$this->provider()}.model"));
+        // Count only the model in use: Groq's limits are per model, and the table
+        // can also hold rows from models used before.
+        return $query->where('model', (string) config('services.groq.model'));
     }
 
     private function totals(CarbonImmutable $from, CarbonImmutable $to): array
@@ -152,7 +116,7 @@ class AssistantUsageReport
             'answered' => (clone $query)->where('outcome', 'answered')->count(),
             'rejected' => (clone $query)->where('outcome', 'rejected')->count(),
             'failed' => (clone $query)->where('outcome', 'failed')->count(),
-            // The provider refused because a limit was hit.
+            // Groq refused because a limit was hit.
             'limitHits' => (clone $query)->where('http_status', 429)->count(),
             'promptTokens' => (int) (clone $query)->sum('prompt_tokens'),
             'outputTokens' => (int) (clone $query)->sum('output_tokens'),

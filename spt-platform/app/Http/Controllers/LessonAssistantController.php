@@ -52,7 +52,7 @@ class LessonAssistantController extends Controller
         }
 
         $unlocked = $lessons->whereIn('id', $unlockedIds);
-        // Each heading is the bare title, so Gemini can copy it back as a source.
+        // Each heading is the bare title, so the model can copy it back as a source.
         $context = $unlocked->map(fn (Lesson $l) => "### {$l->title}\n".$this->text($l->content ?? []))
             ->implode("\n\n")
             ."\n\nThe trainee is now reading: {$lesson->title}";
@@ -95,7 +95,7 @@ class LessonAssistantController extends Controller
     }
 
     /**
-     * The lesson titles that Gemini's sources refer to. It doesn't always copy a
+     * The lesson titles that the model's sources refer to. It doesn't always copy a
      * title exactly, so case, spacing and words around the title are ignored.
      *
      * @param  list<string>  $sources

@@ -12,14 +12,15 @@ use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 
 /**
- * What every lesson chatbot that calls a hosted AI API shares: the rules, one
- * retry, the rule-leak check and the usage rows. A subclass only builds the
- * request and reads the reply for its provider's API format.
+ * Answers lesson questions with a model on Groq (groq.com), through its
+ * OpenAI-style Chat Completions API. Selected with CHATBOT_DRIVER=groq.
  *
- * Settings come from config('services.<provider>'): key, model, base_url.
- * No account data is sent. See docs/ai-chatbot-contract.md.
+ * Sends the rules, the unlocked lesson text, the last few exchanges and the
+ * question; no account data. Settings: config('services.groq'): key, model,
+ * base_url. The model must support strict JSON-schema output.
+ * See docs/ai-chatbot-contract.md.
  */
-abstract class HostedLessonAssistant implements LessonChatbot
+class GroqLessonAssistant implements LessonChatbot
 {
     // Word for word the rules every chatbot branch uses (AI chatbot branch guide, requirement 7).
     private const RULES = <<<'PROMPT'
@@ -36,7 +37,7 @@ You are the lesson assistant of a police training platform.
 PROMPT;
 
     /** The JSON every reply must follow (the contract shape). */
-    protected const SCHEMA = [
+    private const SCHEMA = [
         'type' => 'object',
         'properties' => [
             'covered' => ['type' => 'boolean'],
@@ -61,50 +62,35 @@ PROMPT;
     private const LEAK_WORDS = 10;
 
     /**
-     * @param  string  $provider  the config('services.*') block and env prefix, e.g. "groq"
-     * @param  string  $label  the provider's name in log lines, e.g. "Groq"
-     */
-    public function __construct(
-        protected readonly string $provider,
-        protected readonly string $label,
-    ) {}
-
-    /** The path after base_url, e.g. "/chat/completions". */
-    abstract protected function endpoint(): string;
-
-    /**
-     * The request body.
-     *
-     * @param  string  $system  the rules followed by "LESSONS:" and the lesson text
-     * @param  list<array{role: string, content: string}>  $turns  earlier exchanges, then the new question
-     */
-    abstract protected function payload(string $system, array $turns): array;
-
-    /** The model's JSON text, or null when there is none or the reply was cut off. */
-    abstract protected function replyText(Response $response): ?string;
-
-    /**
      * @param  list<array{question: string, answer: string}>  $history
      * @return array{usage_id: int|null, covered: bool, has_other: bool, answer: string, language: string, sources: list<string>}|null
-     *         null when the provider can't be reached or returns something unusable
+     *         null when Groq can't be reached or returns something unusable
      */
     public function ask(string $lessons, string $question, array $history = []): ?array
     {
-        $key = $this->config('key');
+        $key = config('services.groq.key');
         if (! $key) {
-            Log::warning('Lesson assistant: '.Str::upper($this->provider).'_API_KEY is not set.');
+            Log::warning('Lesson assistant: GROQ_API_KEY is not set.');
 
             return null;
         }
 
-        $turns = [];
+        $messages = [['role' => 'system', 'content' => self::RULES."\n\nLESSONS:\n".$lessons]];
         foreach ($history as $turn) {
-            $turns[] = ['role' => 'user', 'content' => $turn['question']];
-            $turns[] = ['role' => 'assistant', 'content' => $turn['answer']];
+            $messages[] = ['role' => 'user', 'content' => $turn['question']];
+            $messages[] = ['role' => 'assistant', 'content' => $turn['answer']];
         }
-        $turns[] = ['role' => 'user', 'content' => $question];
+        $messages[] = ['role' => 'user', 'content' => $question];
 
-        $payload = $this->payload(self::RULES."\n\nLESSONS:\n".$lessons, $turns);
+        $payload = [
+            'model' => config('services.groq.model'),
+            'messages' => $messages,
+            'response_format' => ['type' => 'json_schema', 'json_schema' => [
+                'name' => 'lesson_answer',
+                'strict' => true,
+                'schema' => self::SCHEMA,
+            ]],
+        ];
 
         $started = now();
         $response = $this->send($key, $payload);
@@ -123,7 +109,7 @@ PROMPT;
         $result = json_decode((string) $this->replyText($response), true);
 
         if (! is_array($result) || ! is_bool($result['covered'] ?? null)) {
-            Log::warning("Lesson assistant: unusable {$this->label} reply.");
+            Log::warning('Lesson assistant: unusable Groq reply.');
             $this->record('failed', $response->status(), $prompt, $output);
 
             return null;
@@ -135,7 +121,7 @@ PROMPT;
 
         if ($this->quotesRules($answer)) {
             // Reported as not covered: the controller shows its fixed line and marks the row rejected.
-            Log::warning("Lesson assistant: {$this->label} reply quoted the rules.");
+            Log::warning('Lesson assistant: Groq reply quoted the rules.');
 
             return ['usage_id' => $usageId, 'covered' => false, 'has_other' => false,
                 'answer' => '', 'language' => $language, 'sources' => []];
@@ -151,14 +137,9 @@ PROMPT;
         ];
     }
 
-    protected function config(string $key): mixed
-    {
-        return config("services.{$this->provider}.{$key}");
-    }
-
     /**
-     * One call to the provider. A failed call is logged (status only) and
-     * recorded here. Returns null when the provider could not be reached at all.
+     * One call to Groq. A failed call is logged (status only) and recorded
+     * here. Returns null when Groq could not be reached at all.
      */
     private function send(string $key, array $payload): ?Response
     {
@@ -166,9 +147,9 @@ PROMPT;
             $response = Http::withToken($key)
                 ->acceptJson()
                 ->timeout(self::TIMEOUT_SECONDS)
-                ->post(rtrim((string) $this->config('base_url'), '/').$this->endpoint(), $payload);
+                ->post(rtrim((string) config('services.groq.base_url'), '/').'/chat/completions', $payload);
         } catch (ConnectionException) {
-            Log::warning("Lesson assistant: could not reach {$this->label}.");
+            Log::warning('Lesson assistant: could not reach Groq.');
             $this->record('failed', null);
 
             return null;
@@ -176,29 +157,38 @@ PROMPT;
 
         if ($response->failed()) {
             // Status only: the body can echo what the trainee typed.
-            Log::warning("Lesson assistant: {$this->label} request failed.", ['status' => $response->status()]);
+            Log::warning('Lesson assistant: Groq request failed.', ['status' => $response->status()]);
             $this->record('failed', $response->status(), ...$this->tokens($response));
         }
 
         return $response;
     }
 
+    /** The first choice's text, unless the model stopped early (e.g. finish_reason "length"). */
+    private function replyText(Response $response): ?string
+    {
+        $choice = $response->json('choices.0');
+        if (! is_array($choice) || ($choice['finish_reason'] ?? 'stop') !== 'stop') {
+            return null;
+        }
+
+        $content = $choice['message']['content'] ?? null;
+
+        return is_string($content) ? $content : null;
+    }
+
     /**
-     * Prompt and output tokens, in either API's field names. Reasoning is billed
-     * as output, so it is added when total_tokens shows it is not already part
-     * of the output count.
+     * Prompt and output tokens. Groq counts reasoning inside completion_tokens;
+     * if a reply ever lists it separately (total_tokens shows it), it is added.
      *
      * @return array{int, int}
      */
     private function tokens(Response $response): array
     {
         $usage = (array) $response->json('usage', []);
-        $prompt = (int) ($usage['input_tokens'] ?? $usage['prompt_tokens'] ?? 0);
-        $output = (int) ($usage['output_tokens'] ?? $usage['completion_tokens'] ?? 0);
-        $reasoning = (int) ($usage['output_tokens_details']['reasoning_tokens']
-            ?? $usage['completion_tokens_details']['reasoning_tokens']
-            ?? $usage['reasoning_tokens']
-            ?? 0);
+        $prompt = (int) ($usage['prompt_tokens'] ?? 0);
+        $output = (int) ($usage['completion_tokens'] ?? 0);
+        $reasoning = (int) ($usage['completion_tokens_details']['reasoning_tokens'] ?? 0);
 
         if ($reasoning > 0 && (int) ($usage['total_tokens'] ?? 0) >= $prompt + $output + $reasoning) {
             $output += $reasoning;
@@ -233,7 +223,7 @@ PROMPT;
                 'http_status' => $status,
                 'prompt_tokens' => $prompt,
                 'output_tokens' => $output,
-                'model' => (string) $this->config('model'),
+                'model' => (string) config('services.groq.model'),
             ])->id;
         } catch (\Throwable $e) {
             Log::warning('Lesson assistant: could not record usage.', ['error' => $e->getMessage()]);

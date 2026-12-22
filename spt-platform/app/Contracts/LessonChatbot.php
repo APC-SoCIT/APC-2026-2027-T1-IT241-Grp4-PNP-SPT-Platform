@@ -6,7 +6,7 @@ namespace App\Contracts;
  * The one thing every AI chatbot branch must provide: a class that turns
  * (unlocked lesson text + a question) into a scoped answer.
  *
- * Only the class implementing this talks to the AI provider (Gemini, a local
+ * Only the class implementing this talks to the AI provider (Groq, a local
  * Llama, ...). Controllers, routes and the admin AI chatbot tab depend on the
  * shape below, so swapping providers means replacing one class.
  *
