@@ -131,12 +131,14 @@ class LessonAssistantTest extends TestCase
 
     public function test_questions_are_rate_limited(): void
     {
+        // No limit per minute, only a daily one (App\Services\GroqQuota).
+        config(['services.chatbot.max_per_day' => 3]);
         $this->groq([]);
 
-        for ($i = 0; $i < 10; $i++) {
+        for ($i = 0; $i < 3; $i++) {
             $this->ask()->assertOk();
         }
 
-        $this->ask()->assertStatus(429);
+        $this->ask()->assertStatus(429)->assertJsonPath('message', "You have asked today's 3 questions. You can ask again tomorrow.");
     }
 }

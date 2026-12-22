@@ -35,11 +35,18 @@ class AssistantUsageReport
     {
         $tier = config('services.groq.tier') === 'paid' ? 'paid' : 'free';
         $number = fn ($value) => is_numeric($value) ? (float) $value : null;
+        $quota = app(GroqQuota::class);
 
         return [
             'tier' => $tier,
             'model' => config('services.groq.model'),
-            'dailyLimit' => ($limit = $number(config('services.groq.daily_limit'))) ? (int) $limit : null,
+            // GROQ_DAILY_LIMIT, or the limit Groq last reported for the plan.
+            'dailyLimit' => $quota->planDaily(),
+            'trainees' => $quota->trainees(),
+            'perTrainee' => $quota->perTrainee(),
+            // After their share, up to maxPerDay while Groq has more than reserve free.
+            'maxPerDay' => $quota->maxPerDay(),
+            'reserve' => $quota->reserve(),
             'priceInput' => $number(config('services.groq.price_input')),
             'priceOutput' => $number(config('services.groq.price_output')),
         ];

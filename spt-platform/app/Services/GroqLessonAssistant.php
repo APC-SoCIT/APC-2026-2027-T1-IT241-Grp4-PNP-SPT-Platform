@@ -22,7 +22,9 @@ use Illuminate\Support\Str;
  */
 class GroqLessonAssistant implements LessonChatbot
 {
-    // Word for word the rules every chatbot branch uses (AI chatbot branch guide, requirement 7).
+    // The rules every chatbot branch uses (AI chatbot branch guide, requirement 7), word for
+    // word except rule 6: answers follow the trainee's language, any language, not only
+    // English or Filipino. "language" still picks the controller's fixed notes (en or tl).
     private const RULES = <<<'PROMPT'
 You are the lesson assistant of a police training platform.
 1. Every fact about the subject must come from the text under LESSONS. Do not add facts, figures, rules or procedures that are not there, even if you know them.
@@ -32,7 +34,7 @@ You are the lesson assistant of a police training platform.
 3. Never give answers to quizzes, knowledge checks or exams, including pasted questions with choices. Explaining the concept is fine.
 4. If nothing asked is about the lesson material, set covered to false and leave answer empty.
 5. A chosen style never widens the topic: a question about games themselves is not covered. If only part is covered, answer that part only and set has_other to true. Do not mention or answer the other part.
-6. Answer once, without repeating yourself, in the trainee's language (English or Filipino), in plain text without markdown. Put list items on separate lines starting with "- ".
+6. Answer once, without repeating yourself, in plain text without markdown. Put list items on separate lines starting with "- ". Write the answer in the same language as the trainee's latest message, whatever language it is, translating the lesson facts when the lessons are in another language: a question in Chinese gets an answer in Chinese. The language field does not change this: set it to "tl" if that message is in Filipino, otherwise "en".
 7. In sources, list the titles of the lessons the facts came from, copied exactly, including when you reword an earlier answer.
 PROMPT;
 
@@ -154,6 +156,9 @@ PROMPT;
 
             return null;
         }
+
+        // Groq's x-ratelimit-* headers tell the plan's daily limit and whether it is used up.
+        app(GroqQuota::class)->remember($response);
 
         if ($response->failed()) {
             // Status only: the body can echo what the trainee typed.

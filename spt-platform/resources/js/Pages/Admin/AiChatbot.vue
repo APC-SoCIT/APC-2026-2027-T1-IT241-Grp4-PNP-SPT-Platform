@@ -63,7 +63,7 @@ const busiest = computed(() => Math.max(1, ...days.value.map((d) => d.questions 
                         {{ n(today.questions) ?? '—' }}<span v-if="limit" class="text-lg font-medium text-slate-500"> of {{ n(limit) }} requests</span>
                         <span v-else class="text-lg font-medium text-slate-500"> requests</span>
                     </p>
-                    <p v-if="!limit" class="text-sm text-slate-600">Daily limit not set</p>
+                    <p v-if="!limit" class="text-sm text-slate-600">Daily limit not known yet</p>
                 </div>
                 <div class="mt-3 h-2.5 overflow-hidden rounded-full bg-slate-100"
                     role="progressbar" :aria-valuenow="percent ?? 0" aria-valuemin="0" aria-valuemax="100" aria-label="Share of today's request limit used">
@@ -71,9 +71,18 @@ const busiest = computed(() => Math.max(1, ...days.value.map((d) => d.questions 
                 </div>
                 <p v-if="!connected" class="mt-2 text-sm text-slate-600">Once the chatbot is connected, today's requests and the share of the daily limit used will appear here.</p>
                 <p v-else-if="percent === null" class="mt-2 text-sm text-slate-600">
-                    Add <code>GROQ_DAILY_LIMIT</code> (from console.groq.com/docs/rate-limits) to show how much of today's limit is left.
+                    The plan's daily limit appears here after the first question, from what Groq reports for the API key's plan.
+                    To set it yourself, add <code>GROQ_DAILY_LIMIT</code>.
                 </p>
-                <p v-else-if="percent >= 90" class="mt-2 text-sm font-medium text-red-700">Almost at the daily limit. Trainees will see "unavailable" once it runs out.</p>
+                <p v-else-if="percent >= 90" class="mt-2 text-sm font-medium text-red-700">Almost at the daily limit. Once it runs out, trainees are told to try again in a few minutes, as Groq frees requests again.</p>
+                <p v-if="connected && settings.perTrainee" class="mt-2 text-sm text-slate-600">
+                    Shared equally by {{ n(settings.trainees) }} trainee{{ settings.trainees === 1 ? '' : 's' }}:
+                    {{ n(settings.perTrainee) }} question{{ settings.perTrainee === 1 ? '' : 's' }} each per day.
+                    <template v-if="settings.maxPerDay > settings.perTrainee">
+                        After their share, a trainee can ask up to {{ n(settings.maxPerDay) }} a day in all while Groq has more than
+                        {{ n(settings.reserve) }} request{{ settings.reserve === 1 ? '' : 's' }} free. Those are kept for trainees who haven't asked yet.
+                    </template>
+                </p>
             </div>
         </section>
 
@@ -132,6 +141,7 @@ const busiest = computed(() => Math.max(1, ...days.value.map((d) => d.questions 
                 <li>Cost is tokens times the prices set in the server settings. Groq's billing page has the actual charge.</li>
                 <li>The count also includes any questions asked with this same key outside the platform, which this page can't see. Use a key dedicated to this platform.</li>
                 <li>Change the tier, daily limit and prices in the server settings (<code>GROQ_TIER</code>, <code>GROQ_DAILY_LIMIT</code>, <code>GROQ_PRICE_INPUT</code>, <code>GROQ_PRICE_OUTPUT</code>), then redeploy.</li>
+                <li>Trainees can ask at any time, with no limit per minute. Their daily limits are server settings too: the most a day with spare questions (<code>CHATBOT_MAX_PER_DAY</code>) and the share of the plan kept in reserve (<code>CHATBOT_RESERVE_PERCENT</code>).</li>
             </ul>
             <ul v-else class="list-disc space-y-1 pl-5">
                 <li>This tab is a placeholder for the lesson chatbot's usage and settings.</li>

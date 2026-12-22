@@ -24,6 +24,7 @@ use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Admin\CourseController as AdminCourseController;
 use App\Http\Controllers\Admin\ExamQuestionController;
 use App\Http\Controllers\LessonViewController;
+use App\Http\Controllers\LessonAssistantAllowanceController;
 use App\Http\Controllers\LessonAssistantController;
 use App\Http\Controllers\LessonQuizController;
 use App\Http\Controllers\Admin\StudentController;
@@ -83,9 +84,11 @@ Route::middleware(['auth', 'role:trainee'])->group(function () {
     Route::get('/lessons/{lesson}/quiz', [LessonQuizController::class, 'show'])->name('lessons.quiz.show');
     Route::post('/lessons/{lesson}/quiz', [LessonQuizController::class, 'submit'])->name('lessons.quiz.submit');
 
-    // Each question costs a call to the AI provider, so cap how fast one trainee can ask.
+    // Each question costs a Groq request: the lesson-assistant limiter (App\Services\GroqQuota)
+    // shares the plan's daily requests between trainees; there is no limit per minute.
     Route::post('/lessons/{lesson}/assistant', LessonAssistantController::class)
-        ->middleware('throttle:10,1')->name('lessons.assistant.ask');
+        ->middleware('throttle:lesson-assistant')->name('lessons.assistant.ask');
+    Route::get('/assistant/allowance', LessonAssistantAllowanceController::class)->name('lessons.assistant.allowance');
 });
 
 // --- Supervisor routes ---

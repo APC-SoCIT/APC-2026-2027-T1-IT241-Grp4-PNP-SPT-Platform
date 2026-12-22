@@ -4,9 +4,12 @@ namespace App\Providers;
 
 use App\Contracts\LessonChatbot;
 use App\Services\GroqLessonAssistant;
+use App\Services\GroqQuota;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Http\Request;
 use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
@@ -47,6 +50,10 @@ class AppServiceProvider extends ServiceProvider
         // accounts): 8+ characters with upper- and lowercase letters, a number
         // and a symbol. PasswordChecklist.vue shows the same rules.
         Password::defaults(fn () => Password::min(8)->mixedCase()->numbers()->symbols());
+
+        // Lesson assistant: each trainee gets an equal share of the Groq
+        // plan's daily requests, asked at any time (routes/web.php).
+        RateLimiter::for('lesson-assistant', fn (Request $request) => app(GroqQuota::class)->limits($request));
 
         // 4. Custom Password Reset Mail Notification
         ResetPassword::toMailUsing(function (object $notifiable, string $token) {

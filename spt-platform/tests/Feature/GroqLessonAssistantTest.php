@@ -115,6 +115,22 @@ class GroqLessonAssistantTest extends TestCase
         });
     }
 
+    public function test_answers_follow_the_trainees_language_whatever_it_is(): void
+    {
+        // A Chinese question: answered in Chinese; "en" only picks the fixed notes.
+        $this->groq(['answer' => '人工智能是让机器像人一样思考的技术。', 'language' => 'en']);
+
+        $this->ask('人工智能是什么?')->assertOk()
+            ->assertExactJson(['answer' => '人工智能是让机器像人一样思考的技术。', 'sources' => ['What is AI']]);
+
+        Http::assertSent(function ($request) {
+            $messages = $request['messages'];
+
+            return str_contains($messages[0]['content'], "in the same language as the trainee's latest message, whatever language it is")
+                && end($messages)['content'] === '人工智能是什么?';
+        });
+    }
+
     public function test_earlier_exchanges_are_sent_as_user_and_assistant_messages(): void
     {
         $this->groq();
