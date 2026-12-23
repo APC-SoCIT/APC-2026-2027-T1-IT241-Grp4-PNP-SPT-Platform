@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Contracts\LessonChatbot;
+use App\Services\GeminiLessonAssistant;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -17,7 +19,15 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // The lesson chatbot provider. Set CHATBOT_DRIVER in .env. To add another
+        // provider, write a class that implements App\Contracts\LessonChatbot and
+        // add one line to this match. See docs/ai-chatbot-contract.md.
+        $this->app->bind(LessonChatbot::class, fn ($app) => match (config('services.chatbot.driver')) {
+            'gemini' => $app->make(GeminiLessonAssistant::class),
+            default => throw new \InvalidArgumentException(
+                'Unknown CHATBOT_DRIVER "'.config('services.chatbot.driver').'".'
+            ),
+        });
     }
 
     /**

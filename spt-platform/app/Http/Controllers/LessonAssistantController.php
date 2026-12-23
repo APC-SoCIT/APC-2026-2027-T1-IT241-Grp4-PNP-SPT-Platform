@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Contracts\LessonChatbot;
 use App\Models\AssistantUsage;
 use App\Models\Lesson;
 use App\Models\LessonProgress;
-use App\Services\GeminiLessonAssistant;
 use App\Services\LessonAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -28,7 +28,7 @@ class LessonAssistantController extends Controller
 
     private const HISTORY_TURNS = 3;
 
-    public function __invoke(Request $request, Lesson $lesson, GeminiLessonAssistant $gemini): JsonResponse
+    public function __invoke(Request $request, Lesson $lesson, LessonChatbot $chatbot): JsonResponse
     {
         $question = $request->validate(['question' => ['required', 'string', 'max:1000']])['question'];
         $user = $request->user();
@@ -61,7 +61,7 @@ class LessonAssistantController extends Controller
         $historyKey = "lesson_assistant.{$lesson->id}";
         $history = $request->session()->get($historyKey, []);
 
-        $result = $gemini->ask($context, $question, $history);
+        $result = $chatbot->ask($context, $question, $history);
 
         if ($result === null) {
             return response()->json(['message' => 'The lesson assistant is unavailable right now. Please try again.'], 503);

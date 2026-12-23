@@ -2,13 +2,14 @@
 
 namespace App\Services;
 
+use App\Contracts\LessonChatbot;
 use App\Models\AssistantUsage;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 /** Sends the rules, the lesson text and the question to Gemini. Nothing is trained. */
-class GeminiLessonAssistant
+class GeminiLessonAssistant implements LessonChatbot
 {
     private const RULES = <<<'PROMPT'
 You are the lesson assistant of a police training platform.
