@@ -41,7 +41,7 @@ const ask = async () => {
             role: 'assistant',
             text: error.response?.status === 429
                 ? 'You are asking too quickly. Please wait a minute.'
-                : 'The lesson assistant is unavailable right now. Please try again.',
+                : (error.response?.data?.message ?? 'The lesson assistant is unavailable right now. Please try again.'),
         });
     } finally {
         asking.value = false;
@@ -112,7 +112,7 @@ const ask = async () => {
                         <Send :size="18" aria-hidden="true" />
                     </button>
                 </div>
-                <p class="mt-1.5 text-xs text-slate-500">Don't share personal or case details. AI answers can be wrong.</p>
+                <p class="mt-1.5 text-xs text-slate-500">Don't share personal or case details. Questions are sent to Google's Gemini service. AI answers can be wrong.</p>
             </form>
         </section>
     </Teleport>

@@ -3,10 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Contracts\LessonChatbot;
+use App\Exceptions\ChatbotBusyException;
 use App\Models\AssistantUsage;
 use App\Models\Lesson;
 use App\Models\LessonProgress;
 use App\Services\LessonAccess;
+use App\Services\RulesLeakGuard;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -61,7 +63,11 @@ class LessonAssistantController extends Controller
         $historyKey = "lesson_assistant.{$lesson->id}";
         $history = $request->session()->get($historyKey, []);
 
-        $result = $chatbot->ask($context, $question, $history);
+        try {
+            $result = $chatbot->ask($context, $question, $history);
+        } catch (ChatbotBusyException) {
+            return response()->json(['message' => 'The lesson assistant is busy right now. Please wait a minute and try again.'], 503);
+        }
 
         if ($result === null) {
             return response()->json(['message' => 'The lesson assistant is unavailable right now. Please try again.'], 503);
@@ -70,12 +76,16 @@ class LessonAssistantController extends Controller
         // Show an answer only if it names a lesson this trainee really has open.
         $sources = $this->matchTitles($result['sources'], $unlocked->pluck('title')->all());
 
-        if (! $result['covered'] || $result['answer'] === '' || $sources === []) {
+        // A reply that quotes the rules is never shown, whatever else it says.
+        $leaked = RulesLeakGuard::leaks($result['answer']);
+
+        if (! $result['covered'] || $result['answer'] === '' || $sources === [] || $leaked) {
             // Says why, without logging what the trainee typed.
             AssistantUsage::whereKey($result['usage_id'])->update(['outcome' => 'rejected']);
             Log::info('Lesson assistant: question rejected.', [
                 'covered' => $result['covered'],
                 'sources' => $result['sources'],
+                'quoted_rules' => $leaked,
             ]);
 
             return response()->json(['answer' => self::OUTSIDE[$result['language']], 'sources' => []]);

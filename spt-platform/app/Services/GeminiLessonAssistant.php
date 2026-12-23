@@ -3,8 +3,10 @@
 namespace App\Services;
 
 use App\Contracts\LessonChatbot;
+use App\Exceptions\ChatbotBusyException;
 use App\Models\AssistantUsage;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -28,6 +30,8 @@ PROMPT;
      * @param  list<array{question: string, answer: string}>  $history
      * @return array{usage_id: int|null, covered: bool, has_other: bool, answer: string, language: string, sources: list<string>}|null
      *         null when Gemini can't be reached or returns something unusable
+     *
+     * @throws ChatbotBusyException when Gemini reports its own rate limit (HTTP 429)
      */
     public function ask(string $lessons, string $question, array $history = []): ?array
     {
@@ -45,27 +49,45 @@ PROMPT;
         }
         $contents[] = ['role' => 'user', 'parts' => [['text' => $question]]];
 
+        $generation = [
+            'responseMimeType' => 'application/json',
+            'responseSchema' => [
+                'type' => 'OBJECT',
+                'properties' => [
+                    'covered' => ['type' => 'BOOLEAN'],
+                    'has_other' => ['type' => 'BOOLEAN'],
+                    'answer' => ['type' => 'STRING'],
+                    'language' => ['type' => 'STRING', 'enum' => ['en', 'tl']],
+                    'sources' => ['type' => 'ARRAY', 'items' => ['type' => 'STRING']],
+                ],
+                'required' => ['covered', 'has_other', 'answer', 'language', 'sources'],
+            ],
+        ];
+        // Left out unless set: Google advises against changing it on some newer models.
+        $temperature = config('services.gemini.temperature');
+        if ($temperature !== null && $temperature !== '') {
+            $generation['temperature'] = (float) $temperature;
+        }
+
         try {
+            // One retry for a server error or a dropped connection. Not for a
+            // timeout (waiting 25 seconds twice is too long) and not for 429
+            // (the limit won't clear in half a second).
             $response = Http::withHeaders(['x-goog-api-key' => $key])
                 ->timeout(25)
+                ->retry(2, 500, function ($exception) {
+                    if ($exception instanceof ConnectionException) {
+                        return ! str_contains($exception->getMessage(), 'timed out');
+                    }
+
+                    return $exception instanceof RequestException
+                        && in_array($exception->response->status(), [500, 502, 503, 504], true);
+                }, throw: false)
                 ->post('https://generativelanguage.googleapis.com/v1beta/models/'
                     .config('services.gemini.model').':generateContent', [
                     'system_instruction' => ['parts' => [['text' => self::RULES."\n\nLESSONS:\n".$lessons]]],
                     'contents' => $contents,
-                    'generationConfig' => [
-                        'responseMimeType' => 'application/json',
-                        'responseSchema' => [
-                            'type' => 'OBJECT',
-                            'properties' => [
-                                'covered' => ['type' => 'BOOLEAN'],
-                                'has_other' => ['type' => 'BOOLEAN'],
-                                'answer' => ['type' => 'STRING'],
-                                'language' => ['type' => 'STRING', 'enum' => ['en', 'tl']],
-                                'sources' => ['type' => 'ARRAY', 'items' => ['type' => 'STRING']],
-                            ],
-                            'required' => ['covered', 'has_other', 'answer', 'language', 'sources'],
-                        ],
-                    ],
+                    'generationConfig' => $generation,
                 ]);
         } catch (ConnectionException) {
             Log::warning('Lesson assistant: could not reach Gemini.');
@@ -78,6 +100,10 @@ PROMPT;
             // Status only: the body can echo what the trainee typed.
             Log::warning('Lesson assistant: Gemini request failed.', ['status' => $response->status()]);
             $this->record('failed', $response->status());
+
+            if ($response->status() === 429) {
+                throw new ChatbotBusyException('Gemini rate limit reached.');
+            }
 
             return null;
         }

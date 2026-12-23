@@ -16,6 +16,8 @@ Follow this so any of them can win without rework. The admin tab is called
    Register it with one line in `AppServiceProvider::register()` (the `match`
    on `CHATBOT_DRIVER`) and select it with `CHATBOT_DRIVER=<name>` in `.env`.
    The controller already depends on the interface; do not edit it.
+   If the provider reports its own rate limit (e.g. HTTP 429), throw
+   `App\Exceptions\ChatbotBusyException`; the controller then tells the trainee to wait.
 2. **Route**: `POST /lessons/{lesson}/assistant`, name `lessons.assistant.ask`,
    throttled (`throttle:10,1`).
 3. **Unlock rule**: only send lessons the trainee has unlocked. Reuse

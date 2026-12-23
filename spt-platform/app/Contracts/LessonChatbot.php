@@ -21,6 +21,8 @@ interface LessonChatbot
      * @param  list<array{question: string, answer: string}>  $history  Recent exchanges, oldest first.
      * @return array{covered: bool, has_other: bool, answer: string, language: string, sources: list<string>}|null
      *         null when the provider failed (timeout, quota, unusable reply).
+     *         A provider may instead throw App\Exceptions\ChatbotBusyException when the
+     *         provider says it is rate limited (the trainee is told to wait).
      *         language is "en" or "tl". sources are lesson titles exactly as given.
      */
     public function ask(string $lessons, string $question, array $history = []): ?array;

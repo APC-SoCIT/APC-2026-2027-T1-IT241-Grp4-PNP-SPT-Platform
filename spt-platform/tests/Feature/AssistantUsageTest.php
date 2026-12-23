@@ -118,7 +118,12 @@ class AssistantUsageTest extends TestCase
         $this->assertSame([900, 50, 'answered'], [$row->prompt_tokens, $row->output_tokens, $row->outcome]);
         $this->assertStringNotContainsString('SECRET', json_encode($row->getAttributes()));
 
-        app(\App\Services\GeminiLessonAssistant::class)->ask('lessons', 'q');
+        try {
+            app(\App\Services\GeminiLessonAssistant::class)->ask('lessons', 'q');
+            $this->fail('A Gemini rate limit should be reported as busy.');
+        } catch (\App\Exceptions\ChatbotBusyException) {
+            // Expected: the controller turns this into a "wait a minute" message.
+        }
         $this->assertSame(['failed', 429], [AssistantUsage::latest('id')->first()->outcome, AssistantUsage::latest('id')->first()->http_status]);
     }
 }
