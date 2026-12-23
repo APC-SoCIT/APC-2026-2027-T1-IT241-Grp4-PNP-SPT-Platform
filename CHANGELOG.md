@@ -46,3 +46,34 @@ Everything below is new since commit `a931355` ("module nd lesson side bar is bi
 - Run `php artisan migrate` and `npm run build`.
 - Automatic reminders only send while the scheduler is running: a cron job running `php artisan schedule:run` every minute, or `php artisan schedule:work` for a demo.
 - Reminder emails need working `MAIL_` settings and a correct `APP_URL`.
+
+## Unreleased: Gemini lesson chatbot (2026-12-16 to 2026-12-23)
+
+### Added
+
+**Lesson chatbot**
+- A floating button on lesson pages opens a right-side chat panel. It answers only from the lessons the trainee has unlocked, using the Gemini API with a server-side key. Anything outside the lessons gets a fixed rejection line.
+- It can reword lesson content: summaries, key terms, layman's terms, translation, and analogies in a style the trainee picks (for example gaming). Facts still come only from the lessons.
+- Checks that don't rely on the model: an answer is shown only if it is marked covered, is not empty and cites an unlocked lesson. Emails and long numbers are blocked before anything is sent to Gemini.
+- Shared unlock rule (`LessonAccess`) now used by both the lesson pages and the chatbot.
+
+**Admin**
+- New admin **AI chatbot** tab: today's requests against the daily limit, monthly questions, tokens, estimated cost and problems. A summary card on the admin dashboard links to it. Only counts are stored, never question or answer text.
+- New `assistant_usages` table (run `php artisan migrate`).
+
+**For other chatbot providers**
+- `LessonChatbot` interface and the `CHATBOT_DRIVER` setting: another provider (for example a local Llama) replaces Gemini by adding one class and one line. Contract and branch guide in `spt-platform/docs/ai-chatbot-contract.md`.
+
+### Changed
+- One retry when Gemini returns a server error or drops the connection.
+- A "busy, please wait a minute" message when Gemini's own rate limit is reached.
+- A reply that quotes the chatbot's rules is replaced with the fixed rejection line and logged as rejected.
+- Chat footer now says questions are sent to Google's Gemini service.
+- New optional setting `GEMINI_TEMPERATURE` (empty by default).
+
+### Fixed
+- Valid answers were rejected when Gemini wrote a lesson title slightly differently. Titles are now matched leniently, and rejected questions are logged (status only, no text).
+
+### Setup
+- Env keys: `CHATBOT_DRIVER`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_TIER`, `GEMINI_DAILY_LIMIT`, `GEMINI_PRICE_INPUT`, `GEMINI_PRICE_OUTPUT`, and optionally `GEMINI_TEMPERATURE`. The key stays on the server and is never exposed to the browser.
+- The free tier is for demos with made-up data only. Paid use needs a billing account and the price settings above.
